@@ -1,0 +1,18 @@
+{
+  "plan_path": "docs/13-build-plan.md",
+  "status": "complete",
+  "current_phase": 10,
+  "total_phases": 10,
+  "phase_labels": [
+    "Phase 0 — Scaffold",
+    "Phase 1 — Project store",
+    "Phase 2 — Write shell",
+    "Phase 3 — GPU seat",
+    "Phase 4 — Hear a scene",
+    "Phase 5 — Player and follow-along",
+    "Phase 6 — Speak selection",
+    "Phase 7 — Cast and the cloning station",
+    "Phase 8 — Bed, chapter playback, export",
+    "Phase 9 — Companion pass"
+  ]
+}

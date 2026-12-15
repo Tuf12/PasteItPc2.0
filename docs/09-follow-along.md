@@ -28,5 +28,5 @@ No new library for sentence follow-along. CodeMirror decorations paint the line.
 
 ## Review
 
-1. Is sentence highlighting enough for the first version, with word karaoke deferred?
-2. While you are typing in Write mode, should playback keep scrolling the page? This spec says no, unless the caret is already on the line being spoken.
+1. Is sentence highlighting enough for the first version, with word karaoke deferred? Yes
+2. While you are typing in Write mode, should playback keep scrolling the page? This spec says no, unless the caret is already on the line being spoken. No if i am typing the screen needs to stay focused where i am or if i am reading the screen needs to stay focused on where i am, we can have a scroll to where reader is at button that syncs the page to move with caret or whatever it is called.

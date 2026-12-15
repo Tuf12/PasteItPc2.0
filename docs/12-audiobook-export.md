@@ -20,20 +20,14 @@ An `.m4b` file is AAC in an MPEG-4 container, with a chapter list and a cover im
 - Title, author, and album (the project title) are metadata. The cover image on the project is attached as the cover art.
 - The file extension is `.m4b` even though the container is the same family as `.m4a`. Players use the extension to treat it as a book.
 
-ffmpeg 6.1.1 can write the chapter metadata and the attached cover. No PHP `m4b-tool`, no extra packager. We verify one exported file in a player you actually use (Apple Books, or VLC if the phone is the test) before calling the feature done. That check is a listen: chapter skip lands on the right scene, cover shows, the file opens.
+ffmpeg 6.1.1 can write the chapter metadata and the attached cover. No PHP `m4b-tool`, no extra packager. We verify one exported file in a player you actually use before calling the feature done. That check is a listen: chapter skip lands on the right scene, cover shows, the file opens.
 
 ## What export does not do
 
 - It does not re-speak cached lines.
 - It does not upload the book anywhere.
-- It does not build an Audible-store package (ACX has its own loudness and RMS rules). The loudness target inside the app stays the one in [04-voice-manipulator.md](04-voice-manipulator.md) (−20 LUFS, −1.5 dBTP). If you later want an ACX pass, that is a separate preset, not the default.
+- It does not build an Audible-store package (ACX has its own loudness and RMS rules). The loudness target inside the app stays the one applied when a voice is saved (−20 LUFS, −1.5 dBTP). See [05-cloning-station.md](05-cloning-station.md). If you later want an ACX pass, that is a separate preset, not the default.
 
 ## Libraries
 
 ffmpeg 6.1.1, already installed: `libmp3lame`, `aac`, metadata, cover art. Confirmed filters for the mix are in [04-voice-manipulator.md](04-voice-manipulator.md) and [10-ambient-foley.md](10-ambient-foley.md).
-
-## Review
-
-1. Are 96 kbps mono (speech) and 128 kbps stereo (with a bed) the right encode?
-2. Should chapters in the M4B be the project’s chapters, not individual scenes? This spec says yes.
-3. Which player should we treat as the acceptance check, Apple Books or VLC?

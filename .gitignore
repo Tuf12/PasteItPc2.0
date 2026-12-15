@@ -1,0 +1,7 @@
+.venv/
+web/node_modules/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+pasteit/static/

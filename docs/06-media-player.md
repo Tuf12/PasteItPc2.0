@@ -33,16 +33,10 @@ The bar does not show a waveform of the whole book. A two-hour waveform is the w
 
 The element’s source is the scene render, the chapter assembly, or a selection preview. Sources are URLs on the PasteIt server. The browser streams them. Nothing shells out to ffplay.
 
-Media Session metadata is the project title, the scene or chapter name, and “PasteIt Studio” as the artist. Handlers: play, pause, seekbackward, seekforward, and previoustrack / nexttrack bound to the previous and next line mark. Those handlers already exist in part in `web/src/App.jsx`. Next and previous line are the addition.
+Media Session metadata is the project title, the scene or chapter name, and “PasteIt Studio” as the artist. Handlers: play, pause, seekbackward, seekforward (inside the current chapter/scene), and previoustrack / nexttrack bound to the previous and next chapter (or scene, when playing a single scene). Those handlers already exist in part in `web/src/App.jsx`. Chapter-level next/previous is the addition.
 
 If the tab is backgrounded on the phone, playback continues. That is the point of the Media Session path and of serving real audio files rather than a live ffplay window on the PC.
 
 ## Libraries
 
 The platform audio element and the Media Session API. No player library. wavesurfer.js is reserved for the cloning trimmer, where a waveform is the interface.
-
-## Review
-
-1. Are 0.8, 1.0, 1.25, and 1.5 the playback speeds you want, with character pace staying a separate control on the card?
-2. Should next/previous on the lock screen move by line? This spec says yes.
-3. Is skipping a full-book waveform in the dock acceptable? This spec says yes.

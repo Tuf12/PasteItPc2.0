@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, sans-serif;
+  --color-ink: #eceae4;
+  --color-muted: #9b978e;
+  --color-faint: #6e6a62;
+  --color-studio-950: #14161c;
+  --color-studio-900: #1c1f27;
+  --color-studio-800: #262a34;
+  --color-line: #343844;
+  --color-accent: #d4b483;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-studio-950);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+button:disabled {
+  cursor: default;
+}
+
+.cm-editor {
+  height: 100%;
+}
+
+@keyframes pasteit-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -12,8 +12,8 @@ This never creates a library item, never advances the scene’s render, and neve
 
 - The selection is parsed with the same parser as a scene. A highlight of `SARAH: We have to go.` uses Sarah’s card. A highlight with no cue uses Narrator, or the speaker of the line you were in if the editor can see the cue above the selection.
 - The pronunciation table is applied before synthesis, same as a real render.
-- The snippet is cached under the same chunk key as a scene line. If that exact line was already rendered, Speak plays the cached WAV and does not touch the GPU. If you then render the scene, that line is a cache hit.
-- If the line is new, it is synthesized into the cache and played from there. “In memory” means the library and the scene file are untouched. The bytes may live in the chunk cache so the later render is free. A failed synthesis leaves no scene file behind.
+- If the selection matches an already-rendered full turn in the scene cache, Speak can play that cached WAV without touching the GPU.
+- Otherwise, the snippet is synthesized into `cache/previews/` and played from there. It is not written into `cache/lines/`, so a mid-sentence audition cannot become the line the scene later stitches. “In memory” means the library and the scene file are untouched, and a failed synthesis leaves no scene file behind. Previews stay until you empty them. See [08-chunk-cache.md](08-chunk-cache.md).
 - Loop replays that WAV. After you pause typing for **400 ms**, if the highlighted text or the card changed, the snippet is synthesized again and the loop swaps to the new take on the next repeat. Keystrokes do not each trigger a GPU call.
 - Loop is for a selection, not for the whole scene. The player’s scene loop is a separate control. See [06-media-player.md](06-media-player.md).
 - A selection longer than one turn is spoken as a short stitch: same gaps, same resample-to-48 kHz rule, still not written as the scene.

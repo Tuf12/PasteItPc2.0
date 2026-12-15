@@ -52,11 +52,11 @@ ffmpeg **6.1.1-3ubuntu5**, already installed. Filters confirmed present with `ff
 
 `atempo`, `rubberband` (`formant` = `shifted` or `preserved`, `pitchq` = `quality`), `loudnorm`, `alimiter`, `aecho`, `highpass`, `lowpass`, `bandpass`, `sidechaincompress`, `afftdn`, plus encoders `libmp3lame` and `aac`.
 
-That list covers pace, formant-preserving pitch, loudness, the FX presets, bed ducking, MP3, and M4B. No extra DSP library.
+That list covers the clone bake (pace, formant-preserving pitch, loudness, the space presets), bed ducking, MP3, and M4B. No extra DSP library.
 
-### Writing assistant
+### Companion
 
-Ollama, local, model weights on CPU (`num_gpu` 0). The model id is an open review question in [07-writing-copilot.md](07-writing-copilot.md). Do not add a cloud SDK in the first version.
+Python package `mcp` **2.3.0**, checked 13 December 2026. It publishes the studio tools to whatever desktop agent connects. PasteIt does not install a chat SDK. See [07-writing-copilot.md](07-writing-copilot.md).
 
 ## Do not install
 

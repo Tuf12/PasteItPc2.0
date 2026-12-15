@@ -22,7 +22,7 @@ A name is case-insensitive in the roster. `Sarah` and `SARAH` are one character.
 
 Fountain action lines, scene headings (`INT. KITCHEN - NIGHT`), and transitions (`CUT TO:`) are not spoken. Parentheticals (`(beat)`) are kept as delivery notes. They are not read aloud as words.
 
-The parser does not use embeddings to guess who is speaking. If a prose passage is too tangled for the verb rules, the copilot can retag it on request. See [07-writing-copilot.md](07-writing-copilot.md). Guessing speakers in the background, unasked, is out of scope. A wrong guess is worse than Narrator reading the line.
+The parser does not use embeddings to guess who is speaking. If a prose passage is too tangled for the verb rules, you ask the desktop agent to retag it, and it rewrites the scene through the tools in [07-writing-copilot.md](07-writing-copilot.md). The parser does not do that in the background. A wrong guess is worse than Narrator reading the line.
 
 ## Roster
 
@@ -31,12 +31,10 @@ One roster per project, shared by every scene. A character card stores:
 | Field | Used for |
 | --- | --- |
 | Name | Match against the script |
-| Engine | `kokoro`, `voxcpm2`, or `chatterbox` |
-| Voice | Kokoro id (`bm_george`), a Vox preset, or a Chatterbox voice (`builtin`, `stewie`, `clone`) |
-| Reference WAV | Required for a Chatterbox clone and for Vox cloning. Empty for a stock Kokoro voice |
-| Speed | Spoken rate. 1.0 is unchanged. Applied with ffmpeg `atempo`, which keeps pitch |
-| Pitch | Semitones, stored today, not yet applied. See [04-voice-manipulator.md](04-voice-manipulator.md) |
-| Instructions | Vox voice-design line, or a Chatterbox-style delivery note |
+| Engine | `kokoro`, `voxcpm2`, or `chatterbox`. A saved clone is `voxcpm2` or `chatterbox`. Kokoro is a catalog voice, or the source of a take you then clone |
+| Voice | Kokoro id (`bm_george`), a Vox preset, a Chatterbox voice (`builtin`, `stewie`), or `clone` |
+| Reference WAV | The saved voice from the cloning station. Empty for a catalog voice you did not reshape. See [05-cloning-station.md](05-cloning-station.md) |
+| Instructions | Optional per-line delivery. Vox uses it as a prompt. Chatterbox only honors its own tags. Not a pitch or effect setting |
 | Color | Editor and roster |
 
 Auto-assign gives a new name the project’s default engine and the next palette color. It does not invent a personality. You set the voice.
@@ -68,5 +66,5 @@ No new parser package. The Python parser stays the source of truth so the editor
 ## Review
 
 1. Are 160 ms (same speaker) and 450 ms (new speaker) the pauses you want as defaults?
-2. Should tangled prose stay as Narrator until you ask the copilot to tag it? This spec says yes.
+2. Should tangled prose stay as Narrator until you ask the agent to tag it? This spec says yes.
 3. Should scene headings and `CUT TO:` stay silent? This spec says yes.

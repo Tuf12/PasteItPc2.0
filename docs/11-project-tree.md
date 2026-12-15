@@ -25,7 +25,7 @@ Act is not a level yet. A chapter can be named “Act II — The Harbor” if yo
 
 Moving a scene between chapters does not re-speak it. Renaming a character on the project roster updates every scene’s cast and marks that character’s lines stale everywhere. That is the point of one roster.
 
-There is no per-scene voice override in the first version. If a character must sound different in one scene (a phone call), that is the card’s FX or a second roster name (`Sarah` and `Sarah on the phone`), not a hidden override.
+Each tagged name has its own voice, in every scene. `[Sarah]:` is Sarah’s voice and `[Miller]:` is Miller’s. What the first version does not add is a hidden per-scene switch on one card, such as “use Sarah’s normal voice everywhere, except telephone her in chapter 4.” When the same person must sound different for a stretch, you give that stretch its own tag and its own saved voice: `[Sarah]:` and `[Sarah on the phone]:`.
 
 ## Import
 
@@ -44,9 +44,3 @@ Chapter marks in the player and chapter markers in an `.m4b` are the chapter lis
 ## Libraries
 
 No new library. The tree is rows in the studio’s own store (SQLite or a directory of JSON next to the existing `~/.local/share/pasteit` library). Pick SQLite when we build it, because order, rename, and “which scenes use this character” are queries. The current library is files. A one-time import reads those files into the tree.
-
-## Review
-
-1. Is Project → Chapter → Scene enough, with Act left as a chapter title?
-2. Is one project-wide roster what you want, with a second character name when the same person must sound different?
-3. Should existing flat documents import as one scene each? This spec says yes.

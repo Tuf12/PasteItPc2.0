@@ -67,7 +67,7 @@ The pill shows which model holds the seat (Kokoro, Vox, Chatterbox, or none), ho
 ### What the runner will not do
 
 - It will not keep two of Kokoro, Vox, and Chatterbox mapped at the same time. A mixed scene pays one swap per engine, then the chunk cache makes the next pass cheap. See [08-chunk-cache.md](08-chunk-cache.md).
-- It will not put the writing model on this GPU. See [07-writing-copilot.md](07-writing-copilot.md).
+- It will not load a chat model. Desktop agents operate the studio through MCP. See [07-writing-copilot.md](07-writing-copilot.md).
 - It will not load a Whisper model onto the GPU for follow-along. Sentence marks come from the timeline. If we add word marks later, the aligner runs on CPU while the GPU seat is free, or after the GPU model has unloaded. See [09-follow-along.md](09-follow-along.md).
 
 ## Libraries
