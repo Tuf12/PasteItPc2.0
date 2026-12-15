@@ -212,15 +212,15 @@ class TakeBook:
             folder, meta = self._open(take_id)
             if meta.get("tested_engine") not in CLONE_ENGINES or meta.get("tested_for") != _stamp(folder, meta):
                 raise PasteItError("Save stays off until the clone test has played")
-            preview = folder / "preview.wav"
-            if not preview.is_file():
-                preview = self._render(folder, meta)
+            clone_src = folder / "clone.wav"
+            if not clone_src.is_file():
+                raise PasteItError("Run the clone test before saving")
             proj = meta.get("project_id") or "library"
             char_name = (name or meta.get("character") or "voice").strip()
             dest = clone_path(self.root, proj, char_name)
             dest.parent.mkdir(parents=True, exist_ok=True)
             temporary = dest.with_suffix(".tmp")
-            shutil.copyfile(preview, temporary)
+            shutil.copyfile(clone_src, temporary)
             temporary.replace(dest)
             engine = meta["tested_engine"]
             card = None
@@ -341,7 +341,9 @@ class TakeBook:
 
     def _describe(self, folder: Path, meta: dict) -> dict:
         preview = folder / "preview.wav"
-        stamp = int(preview.stat().st_mtime) if preview.is_file() else 0
+        stamp = int(preview.stat().st_mtime_ns // 1_000_000) if preview.is_file() else 0
+        clone_file = folder / "clone.wav"
+        clone_stamp = int(clone_file.stat().st_mtime_ns // 1_000_000) if clone_file.is_file() else 0
         take_id = meta["id"]
         return {
             "id": take_id,
@@ -363,7 +365,7 @@ class TakeBook:
             "preview_mtime": stamp,
             "source_url": f"/api/takes/{take_id}/audio/source",
             "preview_url": f"/api/takes/{take_id}/audio/preview?v={stamp}",
-            "clone_url": f"/api/takes/{take_id}/audio/clone",
+            "clone_url": f"/api/takes/{take_id}/audio/clone?v={clone_stamp}",
         }
 
     @staticmethod
