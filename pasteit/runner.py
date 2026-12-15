@@ -25,6 +25,10 @@ from pasteit.tts_lane import (
 # Unload the resident model after ten quiet minutes so the desktop
 # gets the GPU back. A queued or in-flight speak resets the timer.
 IDLE_SECONDS = 10 * 60
+# Long-load rule: model load waits up to 40 min (2400s).
+# Legacy 30/60/120s caps are gone — a big first-time load (weights
+# download, CUDA init, sm_120 compile) must not fail fast.
+READY_TIMEOUT_SECONDS = 40 * 60
 _REPO = Path(__file__).resolve().parents[1]
 _SIBLING = _REPO.parent / "PasteItpc"
 
@@ -49,14 +53,17 @@ class EngineSpec:
     script: Path
     model: str
     voice: str
-    ready_timeout: float = 30.0
+    ready_timeout: float = READY_TIMEOUT_SECONDS
 
 
 def _find_python(candidates: list[Path]) -> Path:
     for candidate in candidates:
         if candidate.is_file():
             return candidate
-    return candidates[0]
+    # No venv python exists yet (e.g. .venv-voxcpm never built) — fall back
+    # to the running interpreter instead of a dead path so the error
+    # surfaces at load, not as 'Speech Python is missing'.
+    return Path(sys.executable)
 
 
 def engine_specs() -> dict[str, EngineSpec]:
@@ -104,7 +111,7 @@ def engine_specs() -> dict[str, EngineSpec]:
             _REPO / "tts" / "chatterbox_openai_server.py",
             "ResembleAI/chatterbox-turbo",
             "builtin",
-            120.0,
+            READY_TIMEOUT_SECONDS,
         ),
     }
 
@@ -450,7 +457,7 @@ class Runner:
         self._refuse_if_tight()
 
     def _wait_until_ready(self, spec: EngineSpec, proc: subprocess.Popen | None = None) -> None:
-        timeout = float(getattr(spec, "ready_timeout", 30.0) or 30.0)
+        timeout = float(getattr(spec, "ready_timeout", READY_TIMEOUT_SECONDS) or READY_TIMEOUT_SECONDS)
         deadline = self._clock() + timeout
         url = f"http://127.0.0.1:{spec.port}/health"
         while self._clock() < deadline:

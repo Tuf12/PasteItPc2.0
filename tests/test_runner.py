@@ -64,7 +64,7 @@ class RunnerTest(unittest.TestCase):
         self.started.append(proc)
         return proc
 
-    def _post(self, url, payload, timeout=180):
+    def _post(self, url, payload, timeout=40 * 60):
         self.posts.append((url, payload))
         self.timeouts.append(timeout)
         return b"RIFF"
@@ -86,8 +86,9 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(GPU_MEMORY_FRACTION, 0.70)
         self.assertEqual(MIN_RAM_TO_LOAD, 6 * 1024**3)
         self.assertEqual(MIN_FREE_VRAM_BYTES, int(1.5 * 1024**3))
-        self.assertIn(SPEAK_DEADLINE_SECONDS, (180, 400))
-        self.assertEqual(REFERENCE_DEADLINE_SECONDS, 600)
+        # Long-run rule: 40 min (2400s). Legacy 180/400/600 caps are gone.
+        self.assertEqual(SPEAK_DEADLINE_SECONDS, 40 * 60)
+        self.assertEqual(REFERENCE_DEADLINE_SECONDS, 40 * 60)
         self.assertEqual(speak_deadline(""), SPEAK_DEADLINE_SECONDS)
         self.assertEqual(speak_deadline("/tmp/voice.wav"), REFERENCE_DEADLINE_SECONDS)
         self.assertEqual(IDLE_SECONDS, 600)
@@ -181,7 +182,7 @@ class RunnerTest(unittest.TestCase):
 
         calls = {"n": 0}
 
-        def post(url, payload, timeout=180):
+        def post(url, payload, timeout=40 * 60):
             calls["n"] += 1
             started.set()
             release.wait(2)
@@ -233,7 +234,7 @@ class RunnerTest(unittest.TestCase):
         now = {"t": 1000.0}
         gate = threading.Event()
 
-        def post(url, payload, timeout=180):
+        def post(url, payload, timeout=40 * 60):
             gate.wait(2)
             return b"RIFF"
 

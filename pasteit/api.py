@@ -487,6 +487,7 @@ def create_app(data_dir: Path) -> FastAPI:
         body["rendering_scene"] = job.get("scene_id") if job.get("active") else None
         scene_id = body.get("scene_id")
         body["audio_url"] = None
+        path = Path("")
         if scene_id:
             try:
                 scene = store.get_scene(scene_id)

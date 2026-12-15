@@ -25,8 +25,11 @@ MIN_RAM_TO_SPEAK = int(3 * 1024**3)
 # stuck, and a CUDA kernel cannot be cancelled, so the process exits
 # and the GPU seat comes back. Encoding a new reference clip is a real
 # job that runs past that, so a clone gets a longer backstop.
-SPEAK_DEADLINE_SECONDS = 400
-REFERENCE_DEADLINE_SECONDS = 10 * 60
+# Long-run rule: 40 min (2400s) for any speak / reference encode.
+# Legacy 400s / 600s caps are gone — a slow CPU fallback or a big
+# first-time model load must not fail fast.
+SPEAK_DEADLINE_SECONDS = 40 * 60
+REFERENCE_DEADLINE_SECONDS = 40 * 60
 GPU_BREATHER_SECONDS = 0.4
 
 _lane_file = None

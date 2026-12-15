@@ -2,9 +2,8 @@
 
 The API process talks to Kokoro, VoxCPM2, or Chatterbox over HTTP.
 Keeping torch out of this import graph is what lets the studio start
-without loading a model. The 180 second default matches a catalog
-line. A cloned voice passes a longer timeout, because encoding a new
-reference clip outlasts that.
+without loading a model. The default is the 40-minute long-run rule;
+callers (runner) always pass an explicit speak_deadline anyway.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ class SpeechError(RuntimeError):
         self.status = status
 
 
-def post_speech(url: str, payload: dict, timeout: float = 180) -> bytes:
+def post_speech(url: str, payload: dict, timeout: float = 40 * 60) -> bytes:
     """POST an OpenAI-style speech body and return the raw audio bytes."""
     data = json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(

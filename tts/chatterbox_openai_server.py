@@ -64,28 +64,55 @@ class EngineState:
             assert_host_ram(MIN_RAM_TO_LOAD)
             import torch
 
-            if not torch.cuda.is_available():
-                raise RuntimeError("CUDA is not available in this Python. Chatterbox Turbo runs on the GPU.")
-            install_cuda_guard(torch)
-            assert_vram(torch)
-            self.device = torch.cuda.get_device_name(0)
-            log.info("CUDA device %s capability %s", self.device, torch.cuda.get_device_capability(0))
-            from chatterbox.tts_turbo import ChatterboxTurboTTS
+            # PASTEIT_DEVICE=cpu forces CPU (slow but works on sm_120 cards
+            # whose torch build has no kernel image). Default stays cuda.
+            force_cpu = os.environ.get("PASTEIT_DEVICE", "").strip().lower() == "cpu"
+            use_cuda = torch.cuda.is_available() and not force_cpu
+            if use_cuda:
+                try:
+                    install_cuda_guard(torch)
+                    assert_vram(torch)
+                    self.device = torch.cuda.get_device_name(0)
+                    log.info("CUDA device %s capability %s", self.device, torch.cuda.get_device_capability(0))
+                    from chatterbox.tts_turbo import ChatterboxTurboTTS
 
-            model = ChatterboxTurboTTS.from_pretrained(device="cuda")
+                    try:
+                        model = ChatterboxTurboTTS.from_pretrained(device="cuda")
+                    except RuntimeError as exc:
+                        # sm_120 (RTX 5060 Ti) vs cu124 torch: no kernel
+                        # image. Fall back to CPU instead of dying.
+                        if "kernel image" not in str(exc).lower() and "sm_" not in str(exc).lower():
+                            raise
+                        log.warning("CUDA kernel missing (%s); falling back to CPU", exc)
+                        use_cuda = False
+                        model = ChatterboxTurboTTS.from_pretrained(device="cpu")
+                        self.device = "cpu (fallback)"
+                except RuntimeError:
+                    raise
+            else:
+                reason = "PASTEIT_DEVICE=cpu" if force_cpu else "no CUDA"
+                log.info("Chatterbox loading on CPU (%s)", reason)
+                from chatterbox.tts_turbo import ChatterboxTurboTTS
+
+                model = ChatterboxTurboTTS.from_pretrained(device="cpu")
+                self.device = "cpu" 
             if model.conds is None:
                 raise RuntimeError("Chatterbox Turbo loaded without its built-in voice (conds.pt).")
             self.model = model
             self.builtin_conds = model.conds
             self.sample_rate = int(model.sr)
             self.status = "ready"
-            free, total = torch.cuda.mem_get_info()
-            log.info(
-                "Chatterbox Turbo ready at %s Hz. GPU free %.1f GB of %.1f GB.",
-                self.sample_rate,
-                free / (1024**3),
-                total / (1024**3),
-            )
+            if use_cuda:
+                free, total = torch.cuda.mem_get_info()
+            if use_cuda:
+                log.info(
+                    "Chatterbox Turbo ready at %s Hz. GPU free %.1f GB of %.1f GB.",
+                    self.sample_rate,
+                    free / (1024**3),
+                    total / (1024**3),
+                )
+            else:
+                log.info("Chatterbox Turbo ready at %s Hz on %s.", self.sample_rate, self.device)
         except Exception as exc:
             self.status = "error"
             self.error = str(exc)
@@ -119,7 +146,10 @@ class EngineState:
             assert_host_ram(MIN_RAM_TO_SPEAK)
             import torch
 
-            assert_vram(torch)
+            if self.device.startswith("cpu"):
+                pass  # CPU fallback: no VRAM to assert
+            else:
+                assert_vram(torch)
 
             def work() -> bytes:
                 with torch.inference_mode():
