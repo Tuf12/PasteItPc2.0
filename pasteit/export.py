@@ -492,7 +492,7 @@ def _escape(value: str) -> str:
 
 def _ffmpeg(command: list[str], check: bool = True) -> subprocess.CompletedProcess:
     try:
-        proc = subprocess.run(command, capture_output=True, timeout=600)
+        proc = subprocess.run(command, capture_output=True, timeout=40 * 60)
     except FileNotFoundError as exc:
         raise PasteItError("ffmpeg is not available") from exc
     except subprocess.TimeoutExpired as exc:

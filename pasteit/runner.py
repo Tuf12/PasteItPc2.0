@@ -91,7 +91,7 @@ def engine_specs() -> dict[str, EngineSpec]:
             _REPO / "tts" / "kokoro_openai_server.py",
             "hexgrad/Kokoro-82M",
             "af_bella",
-            30.0,
+            READY_TIMEOUT_SECONDS,
         ),
         "voxcpm2": EngineSpec(
             "voxcpm2",
@@ -101,7 +101,7 @@ def engine_specs() -> dict[str, EngineSpec]:
             _REPO / "tts" / "voxcpm_openai_server.py",
             "openbmb/VoxCPM2",
             "clear_narrator",
-            60.0,
+            READY_TIMEOUT_SECONDS,
         ),
         "chatterbox": EngineSpec(
             "chatterbox",

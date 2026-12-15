@@ -176,7 +176,7 @@ def cut_edge_silence(source: Path, dest: Path) -> None:
 
 def _run(cmd: list[str]) -> subprocess.CompletedProcess:
     try:
-        proc = subprocess.run(cmd, capture_output=True, timeout=120)
+        proc = subprocess.run(cmd, capture_output=True, timeout=40 * 60)
     except FileNotFoundError as exc:
         raise PasteItError("ffmpeg is not available") from exc
     except subprocess.TimeoutExpired as exc:
