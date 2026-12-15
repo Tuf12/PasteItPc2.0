@@ -1,10 +1,13 @@
+// Desktop layout: project tree on the left, the manuscript in the
+// center, cast as a drawer, player dock along the bottom. Write, Cast,
+// and Listen are tabs over the same scene.
 import { useEffect, useState } from "react";
 import Cast from "./Cast.jsx";
 import { Dock, ModeNav, ModelPill, SceneTitle } from "./chrome.jsx";
 import Listen from "./Listen.jsx";
 import ProjectTree from "./ProjectTree.jsx";
 import ScriptEditor from "./ScriptEditor.jsx";
-import Station from "./Station.jsx";
+import VoiceStudio from "./VoiceStudio.jsx";
 import { useSession } from "./session.jsx";
 
 export default function DesktopShell() {
@@ -71,25 +74,23 @@ export default function DesktopShell() {
       </div>
 
       <Dock />
-      {station ? (
-        <Station
-          projectId={studio.project_id}
-          character={station}
-          desk
-          onClose={closeStation}
-          onSaved={bumpRoster}
-        />
-      ) : null}
     </div>
   );
 }
 
 function Manuscript({ mode, script, incoming, pulseLine }) {
-  const { studio } = useSession();
+  const { studio, station } = useSession();
   if (mode === "cast") {
     return (
       <main className="min-h-0 flex-1 overflow-auto">
         <Cast projectId={studio.project_id} />
+      </main>
+    );
+  }
+  if (mode === "voices") {
+    return (
+      <main className="min-h-0 flex-1 overflow-auto">
+        <VoiceStudio initialCharacter={station || ""} initialTab={station ? "station" : "playground"} />
       </main>
     );
   }

@@ -1,4 +1,11 @@
-"""Timeline and word/sentence alignment for audio playback synchronization."""
+"""Timeline and word/sentence alignment for audio playback synchronization.
+
+Each segment is a spoken turn plus the silence that leads it. Times
+are seconds into the joined scene file. char_start and char_end point
+back into the manuscript so follow-along can highlight the right line.
+The JSON is written via a temp file and replace(), so a crash mid-save
+does not leave a half-written timeline.
+"""
 
 from __future__ import annotations
 

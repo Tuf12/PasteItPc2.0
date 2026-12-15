@@ -26,7 +26,6 @@ from pasteit.tts_lane import (  # noqa: E402
     GPU_BREATHER_SECONDS,
     MIN_RAM_TO_LOAD,
     MIN_RAM_TO_SPEAK,
-    SPEAK_DEADLINE_SECONDS,
     Overloaded,
     SpeechTurn,
     assert_host_ram,
@@ -36,6 +35,7 @@ from pasteit.tts_lane import (  # noqa: E402
     exit_if_stuck,
     install_cuda_guard,
     release_cuda,
+    speak_deadline,
 )
 
 log = logging.getLogger("chatterbox")
@@ -58,6 +58,8 @@ class EngineState:
         os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
         os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True,max_split_size_mb:128")
         try:
+            # Turbo is the heavy model. The seat stays with this process
+            # until the runner unloads it or the deadline kills a stuck call.
             claim_tts("chatterbox")
             assert_host_ram(MIN_RAM_TO_LOAD)
             import torch
@@ -90,6 +92,11 @@ class EngineState:
             log.exception("Chatterbox failed to load")
 
     def speak(self, text: str, voice: str, speed: float, reference: str) -> bytes:
+        """One Chatterbox request.
+
+        builtin uses the weights' conds.pt. stewie swaps in the demo
+        clip. clone requires the caller's reference WAV.
+        """
         if self.status == "loading":
             raise Busy("Chatterbox is still loading")
         if self.status != "ready" or self.model is None or self.builtin_conds is None:
@@ -135,7 +142,8 @@ class EngineState:
                 return apply_speed(write_wav_bytes(samples, self.sample_rate), speed)
 
             try:
-                return call_with_deadline(SPEAK_DEADLINE_SECONDS, work, exit_if_stuck)
+                limit = speak_deadline(reference)
+                return call_with_deadline(limit, work, lambda: exit_if_stuck(limit))
             finally:
                 release_cuda()
                 time.sleep(GPU_BREATHER_SECONDS)

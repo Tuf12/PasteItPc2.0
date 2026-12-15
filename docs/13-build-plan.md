@@ -56,7 +56,7 @@ Phases 5, 6, and 7 all need phase 4. They stay in that order so the player is ho
 **Build**
 
 - Python 3.12 package in this repo. FastAPI 0.168.0, uvicorn 0.56.0, pydantic 2.14.4, the Studio UI versions in [libraries.md](libraries.md). The API environment does not import torch. CodeMirror and wavesurfer wait until the screens that use them.
-- `pasteit` starts uvicorn, then opens the studio in its own browser window, with the PasteIt icon, separate from the browser used for the internet. The PasteIt icon runs that same command. On a phone, add the Tailscale page to the home screen so it uses the PasteIt icon and opens on its own. Closing the window does not stop the server or unload a model. Quitting the command stops the server and any speech process it started. No Tk window, no tray, no accounts.
+- `pasteit` starts uvicorn, then opens the studio in its own browser window, with the PasteIt icon, separate from the browser used for the internet. The PasteIt icon runs that same command. On a phone, add the Tailscale page to the home screen so it uses the PasteIt icon and opens on its own. Closing the window stops the server and any speech process it started. Quitting the command does the same. No Tk window, no tray, no accounts.
 - Listen on `127.0.0.1` and the Tailscale address only. Port 8000. Do not bind every interface, and do not publish the port. The built page is served by that same process. Development proxies to Vite.
 - One React codebase, two layout shells. A desk-width window is the multi-column shell: project tree on the left, empty center, Cast on the right and closed until you open it. A phone-width window, including a phone on Tailscale, is the other shell: bottom navigation, full-width center, the tree in a drawer, Cast as an empty list.
 - Write, Cast, and Listen switch that center. All three keep the scene title, the model pill, and the player dock on screen. The title is an untitled scene. The pill shows that no model holds the seat and that nothing is waiting, as in [01-model-runner.md](01-model-runner.md). The dock shows play, pause, back 5 seconds, forward 5 seconds, time as `m:ss`, and speed at 1.0×, as in [00-studio-shell.md](00-studio-shell.md). Those controls do not play.
@@ -129,7 +129,7 @@ The shells from phase 0, with a manuscript in them. Shared state.
 - Vox: existing virtualenv, `voxcpm` 2.0.3, `load_denoiser=False`, port 8091.
 - Chatterbox: existing virtualenv, `chatterbox-tts` 0.1.7, port 8093.
 - Loading one takes the exclusive lock, stops the holder, waits until that process is gone and free VRAM has recovered, checks free VRAM **before** weights load, then starts the requested server.
-- Guards, same on all three: PyTorch memory fraction 0.70, refuse to load under 6 GB free RAM, refuse to speak under 3 GB free RAM or 1.5 GB free VRAM, one job at a time inside the process, 180 second deadline then the process exits.
+- Guards, same on all three: PyTorch memory fraction 0.70, refuse to load under 6 GB free RAM, refuse to speak under 3 GB free RAM or 1.5 GB free VRAM, one job at a time inside the process, 180 second deadline for a catalog line and 10 minutes when the request carries a reference clip, then the process exits.
 - Idle unload at 10 minutes with no speech request. A render that is still sending lines holds the model. Unload is a process exit. Weights stay in the Hugging Face cache.
 - The pill shows Kokoro, Vox, Chatterbox, or none, plus queue depth, plus “switching to …” during a swap.
 
@@ -283,7 +283,7 @@ On the phone the station opens. Drop and record are enough. Fine trim and the sl
 ## Where the work lives
 
 ```
-PasteItPc2.0/
+PasteItStudio/
   pasteit/
     __main__.py      phase 0   start, bind, open browser
     api.py           phase 0   HTTP. WebSocket arrives in phase 2

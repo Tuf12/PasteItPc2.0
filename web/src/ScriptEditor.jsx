@@ -1,3 +1,6 @@
+// CodeMirror manuscript. The gutter dot is the speaker color: hollow
+// until that line is cached, filled once it is, pulsing while it renders.
+// Saves are debounced and carry the revision token from the last write.
 import { useEffect, useRef, useState } from "react";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { indentOnInput } from "@codemirror/language";
@@ -138,6 +141,8 @@ export default function ScriptEditor({ sceneId, projectId, initialDraft, initial
     }
 
     function scheduleSave() {
+      // 400 ms after the last keystroke. Saves are chained so a slow
+      // write cannot be overtaken by the next one.
       window.clearTimeout(saveTimer.id);
       saveTimer.id = window.setTimeout(() => {
         const text = view.state.doc.toString();
@@ -160,6 +165,7 @@ export default function ScriptEditor({ sceneId, projectId, initialDraft, initial
         else scheduleSave();
       } catch (error) {
         if (error.status === 409 && error.payload?.revision) {
+          // Another writer landed first. Take their token and save again.
           revisionRef.current = error.payload.revision;
           scheduleSave();
           return;

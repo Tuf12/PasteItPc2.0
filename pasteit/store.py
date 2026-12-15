@@ -1,4 +1,13 @@
-"""SQLite project tree. Order is explicit, and this store never writes the old library."""
+"""SQLite project tree. Order is explicit, and this store never writes the old library.
+
+One database holds projects, chapters, scenes, character cards, the
+lexicon, and which scene is focused. Positions are rewritten as 0..n
+whenever a chapter or scene moves, so order does not depend on
+insertion time.
+
+Listeners run after the outer transaction commits. Nested _tx() calls
+share that commit, which is why _depth exists.
+"""
 
 from __future__ import annotations
 
@@ -14,6 +23,8 @@ from typing import Iterator
 
 from pasteit.errors import PasteItError
 
+# Colors handed out to characters that do not have a saved card yet.
+# Narrator keeps its own warm gray in drafts.py.
 PALETTE = (
     "#3b82f6",
     "#10b981",
@@ -30,6 +41,7 @@ MAX_FILE_BYTES = 5_000_000
 SAME_SPEAKER_GAP_MS = 160
 SPEAKER_CHANGE_GAP_MS = 450
 
+# focus is a single row (id = 1). It is the scene the studio opens on.
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS projects (
     id TEXT PRIMARY KEY,
@@ -177,6 +189,11 @@ class Store:
 
     @contextmanager
     def _tx(self) -> Iterator[None]:
+        """One lock, and a commit only on the outermost call.
+
+        _mark() asks for a store event. The event is published after
+        commit, outside the lock, so a listener can read the new row.
+        """
         pending: list = []
         with self._lock:
             outer = self._depth == 0
@@ -443,6 +460,11 @@ class Store:
             return [dict(row) for row in rows]
 
     def write_draft(self, scene_id: str, text: str, revision: str | None = None, force: bool = False) -> dict:
+        """Replace the draft. force skips the revision check.
+
+        A stale revision is 409 and includes the current token so the
+        caller can retry. Each successful write keeps a snapshot.
+        """
         with self._tx():
             scene = self._scene_row(scene_id)
             if not force and revision != scene["revision"]:
@@ -537,6 +559,7 @@ class Store:
         chapter_id: str | None = None,
         scene_id: str | None = None,
     ) -> dict:
+        """Point the studio at a scene. A chapter focuses its first scene."""
         with self._tx():
             self._mark()
             if scene_id:
@@ -945,6 +968,7 @@ class Store:
         engine: str | None = None,
         reference_wav_path: str | None = None,
     ) -> dict:
+        """Point a character at a catalog voice, or at a baked reference clip."""
         fields: dict = {"voice_id": voice_id}
         if engine:
             fields["engine"] = engine
@@ -961,6 +985,7 @@ class Store:
         duck_release_ms: int | None = None,
         clear: bool = False,
     ) -> dict:
+        """Attach or clear the bed, and store how far it ducks under speech."""
         with self._tx():
             self._mark()
             scene = self._scene_row(scene_id)

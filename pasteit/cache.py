@@ -1,4 +1,11 @@
-"""Content-hashed audio cache for TTS chunks and speech selections."""
+"""Content-hashed audio cache for TTS chunks and speech selections.
+
+The key is a hash of the spoken text, engine, voice, instructions, and
+the reference clip's path, size, and mtime. Changing a baked voice
+changes the mtime, so that character's lines miss and are spoken again.
+Files land in a two-character bucket and are replaced atomically.
+An empty write is refused so a failed synthesis is not cached as silence.
+"""
 
 from __future__ import annotations
 

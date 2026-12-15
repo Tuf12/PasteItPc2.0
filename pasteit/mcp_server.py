@@ -1,4 +1,10 @@
-"""Studio tools, published over Streamable HTTP at /mcp."""
+"""Studio tools, published over Streamable HTTP at /mcp.
+
+A desktop agent drives the studio through these functions. They are
+the same calls the HTTP routes use, so the page and the agent cannot
+drift apart. store, runner, and the speak callbacks are injected.
+The agent never sees those arguments.
+"""
 
 from __future__ import annotations
 
@@ -18,6 +24,7 @@ from pasteit.voice_catalog import list_chatterbox_voices, list_kokoro_voices, li
 
 @dataclass(frozen=True)
 class Tool:
+    """One MCP tool. read_only and destructive become protocol hints."""
     name: str
     fn: Callable
     read_only: bool = False
@@ -694,6 +701,7 @@ def _adapter(app: FastAPI, tool: Tool, speak_chunk, speak_plain, speak_reference
 
 
 def _transport_security():
+    """Allow the studio host only: loopback, and Tailscale when it is up."""
     from mcp.server.transport_security import TransportSecuritySettings
 
     from pasteit.net import tailscale_ipv4

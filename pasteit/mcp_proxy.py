@@ -14,10 +14,12 @@ DEFAULT_URL = "http://127.0.0.1:8000/mcp"
 
 
 def studio_url() -> str:
+    """Where the running studio publishes MCP. Override for a non-default port."""
     return os.environ.get("PASTEIT_MCP_URL", DEFAULT_URL)
 
 
 async def bridge(stdio_read, stdio_write, http_read, http_write) -> None:
+    """Copy MCP messages both ways until either side closes."""
     async with anyio.create_task_group() as group:
         group.start_soon(_pump, stdio_read, http_write)
         group.start_soon(_pump, http_read, stdio_write)

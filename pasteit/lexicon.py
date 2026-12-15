@@ -8,7 +8,12 @@ _TAG_RE = re.compile(r"\[[^\[\]]+\]")
 
 
 def apply_lexicon(text: str, rows: list[tuple[str, str]]) -> str:
-    """Replace whole words. Text inside a Chatterbox tag is left alone."""
+    """Replace whole words. Text inside a Chatterbox tag is left alone.
+
+    Tags are parked behind NUL placeholders first so a respelling of
+    "whisper" cannot rewrite [whisper]. Matching is case-insensitive
+    and whole-word, so "AI" does not hit the middle of "said".
+    """
     held: dict[str, str] = {}
 
     def _hold(match: re.Match[str]) -> str:

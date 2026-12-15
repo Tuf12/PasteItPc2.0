@@ -38,6 +38,12 @@ LIMITS = {"kokoro": 500, "voxcpm2": 500, "chatterbox": 120}
 
 @dataclass
 class PlannedChunk:
+    """One speakable piece: who says it, which engine, and its cache key.
+
+    manuscript is the editor text. spoken is what the model hears
+    after the lexicon and after parenthetical notes are stripped.
+    gap_ms is the pause inserted before this piece.
+    """
     speaker: str
     manuscript: str
     spoken: str
@@ -203,6 +209,13 @@ def _speakable(draft: str) -> str:
 
 
 def _plan(store: Store, project: dict, draft: str, cache: AudioCache) -> list[PlannedChunk]:
+    """Walk the script in order and attach a voice card to each turn.
+
+    The first chunk of a scene has no leading pause. A later chunk by
+    the same speaker uses the short gap. A speaker change uses the long
+    one. The cache key includes the reference file, so a re-baked voice
+    misses and must be spoken again.
+    """
     draft = _speakable(draft)
     cards = {card["name_key"]: card for card in store.characters(project["id"])}
     rows = [(row["written"], row["spoken"]) for row in store.lexicon_rows(project["id"])]
@@ -314,6 +327,11 @@ def _advance(draft: str, snippet: str, cursor: int) -> int:
 
 
 def _engine_order(chunks: list[PlannedChunk], resident: str | None) -> list[PlannedChunk]:
+    """Speak the loaded engine first, then each other engine once.
+
+    Switching models is the expensive step, so all of one engine's
+    misses are done before the seat loads the next model.
+    """
     engines: list[str] = []
     if resident and any(chunk.engine == resident for chunk in chunks):
         engines.append(resident)

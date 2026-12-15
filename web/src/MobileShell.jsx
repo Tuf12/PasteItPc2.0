@@ -1,3 +1,5 @@
+// Phone layout of the same session. The project tree is a drawer.
+// Write, Cast, and Listen sit in a bottom bar above the safe area.
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import Cast from "./Cast.jsx";
@@ -5,7 +7,7 @@ import { Dock, ModeNav, ModelPill, SceneTitle } from "./chrome.jsx";
 import Listen from "./Listen.jsx";
 import ProjectTree from "./ProjectTree.jsx";
 import ScriptEditor from "./ScriptEditor.jsx";
-import Station from "./Station.jsx";
+import VoiceStudio from "./VoiceStudio.jsx";
 import { useSession } from "./session.jsx";
 
 export default function MobileShell() {
@@ -53,6 +55,10 @@ export default function MobileShell() {
         <main className="min-h-0 flex-1 overflow-auto">
           <Cast projectId={studio.project_id} />
         </main>
+      ) : mode === "voices" ? (
+        <main className="min-h-0 flex-1 overflow-auto">
+          <VoiceStudio initialCharacter={station || ""} initialTab={station ? "station" : "playground"} />
+        </main>
       ) : script ? (
         <>
           {mode === "listen" ? <Listen /> : null}
@@ -73,15 +79,6 @@ export default function MobileShell() {
       )}
       <Dock />
       <ModeNav mode={mode} onMode={setMode} layout="bottom" />
-      {station ? (
-        <Station
-          projectId={studio.project_id}
-          character={station}
-          desk={false}
-          onClose={closeStation}
-          onSaved={bumpRoster}
-        />
-      ) : null}
 
       {drawerOpen ? (
         <div className="fixed inset-0 z-20">

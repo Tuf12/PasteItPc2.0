@@ -1,4 +1,16 @@
-"""Script and dialogue parser for multi-speaker synthesis."""
+"""Script and dialogue parser for multi-speaker synthesis.
+
+Four cue styles, checked in this order on each line:
+
+1. Bracket tags: [John (angry)]: Get out.
+2. Inline cues: John: Get out. URLs and words like "Note" are ignored.
+3. Screenplay cues: an ALL-CAPS name on its own line, then the dialogue.
+4. Prose: "Get out," John whispered. Turn this off for a plain document.
+
+Anything else is Narrator. Adjacent turns by the same speaker and
+emotion are joined so the model hears a paragraph, not a burst per line.
+Scene headings (INT. / EXT.) and transitions (CUT TO:) are silent.
+"""
 
 from __future__ import annotations
 

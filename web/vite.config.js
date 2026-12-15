@@ -1,3 +1,5 @@
+// Dev server proxies /api to the studio on port 8000.
+// The production build lands in pasteit/static, which the API serves.
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";

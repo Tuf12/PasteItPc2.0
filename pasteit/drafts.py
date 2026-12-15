@@ -1,4 +1,9 @@
-"""Read a scene the way the editor and the companion tools see it."""
+"""Read a scene the way the editor and the companion tools see it.
+
+paint_lines is the gutter: a color per speaker and filled or hollow
+for whether that line's chunks are already on disk. read_scene adds
+the draft, the revision token, neighbor scenes, the bed, and the timeline.
+"""
 
 from __future__ import annotations
 

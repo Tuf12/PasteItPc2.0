@@ -17,7 +17,7 @@ This never creates a library item, never advances the scene’s render, and neve
 - Loop replays that WAV. After you pause typing for **400 ms**, if the highlighted text or the card changed, the snippet is synthesized again and the loop swaps to the new take on the next repeat. Keystrokes do not each trigger a GPU call.
 - Loop is for a selection, not for the whole scene. The player’s scene loop is a separate control. See [06-media-player.md](06-media-player.md).
 - A selection longer than one turn is spoken as a short stitch: same gaps, same resample-to-48 kHz rule, still not written as the scene.
-- Cancelling Speak drops the queued job if it has not started. It does not kill a GPU process that is mid-sentence unless the 180 second deadline hits. Starting a scene render cancels an in-flight selection preview so the two do not share the one GPU job slot.
+- Cancelling Speak drops the queued job if it has not started. It does not kill a GPU process that is mid-sentence unless the speech deadline hits (180 seconds for a catalog voice, 10 minutes when the line uses a reference clip). Starting a scene render cancels an in-flight selection preview so the two do not share the one GPU job slot.
 
 ## Screen
 

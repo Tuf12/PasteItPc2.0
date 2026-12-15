@@ -38,7 +38,7 @@ Speech models are managed the way Speaches and Ollama manage models: one model r
 
 - Kokoro, VoxCPM2, and Chatterbox Turbo share one GPU seat. The seat holds one of them. Kokoro is the PyTorch pipeline on CUDA, from the shared `~/.venvs/optimalx-voice` install. PasteIt does not upgrade that environment.
 - The GPU process is capped at 70% of VRAM and refuses to speak when less than 1.5 GB is free. Those numbers already exist in `pasteit/tts_lane.py`.
-- A speech call that runs longer than 180 seconds kills its process.
+- A catalog speech call that runs longer than 180 seconds kills its process. A call that carries a new reference clip gets 10 minutes, because encoding that voice takes longer than a catalog line. The process still exits past that, so a stuck GPU job cannot hold the machine.
 - PasteIt does not load a chat model and does not store a model key. A desktop agent operates the studio through MCP. See [07-writing-copilot.md](07-writing-copilot.md).
 - Kokoro and Chatterbox emit 24 kHz. VoxCPM2 emits 48 kHz. A mixed scene is resampled to 48 kHz mono before it is joined. The current stitcher joins files as they are and will not mix those rates cleanly.
 

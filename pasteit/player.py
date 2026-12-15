@@ -1,4 +1,9 @@
-"""What the dock is doing. The browser owns the audio element. This is the shared state."""
+"""What the dock is doing. The browser owns the audio element. This is the shared state.
+
+A control() call stores a command with a rising seq. The open tab
+applies that command to its <audio> element and reports the result
+back with report(). The server never plays sound itself.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +11,7 @@ import threading
 
 from pasteit.errors import PasteItError
 
+# Closed set so a companion tool cannot set an arbitrary playback speed.
 RATES = (0.8, 1.0, 1.25, 1.5)
 ACTIONS = {"play", "pause", "seek", "back", "forward", "rate", "loop", "previous", "next"}
 
@@ -41,6 +47,7 @@ class Player:
             return {**self._state}
 
     def control(self, action: str, **extra) -> dict:
+        """Queue one dock command. seq lets the tab ignore a command it already applied."""
         name = (action or "").strip().lower()
         if name not in ACTIONS:
             raise PasteItError("Player action is play, pause, seek, back, forward, rate, loop, previous, or next")

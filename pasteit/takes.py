@@ -1,4 +1,11 @@
-"""Working takes for the cloning station. Save is the only step that touches a character."""
+"""Working takes for the cloning station. Save is the only step that touches a character.
+
+A take lives in its own folder: source.wav, a meta JSON, and a preview
+once pitch, pace, or space has been applied. Catalog takes speak one
+fixed line so the clip is long enough to keep. Clone tests speak a
+second line through the reference. Discard deletes the folder.
+The character card is written only by save.
+"""
 
 from __future__ import annotations
 
@@ -14,9 +21,11 @@ from pasteit.fx import check_length, cut_edge_silence, decode_wav, probe_duratio
 from pasteit.speech_engines import ENGINE_CHATTERBOX, ENGINE_VOXXCPM2
 from pasteit.store import Store
 
+# Same passage the cloning station asks you to read. About twelve seconds,
+# one speaker, enough different sounds for a clone to lock onto the voice.
 CATALOG_LINE = (
-    "Hello. This is a plain test of the voice, one speaker, no music, "
-    "spoken so the take is long enough to keep."
+    "The yellow lamp lit the quiet room. I set a fresh glass of water on the table, "
+    "opened the window, and listened. The road ahead is bright, and the sky is clear."
 )
 CLONE_LINE = "Hello, I am your new character voice."
 CLONE_ENGINES = {ENGINE_CHATTERBOX, ENGINE_VOXXCPM2}

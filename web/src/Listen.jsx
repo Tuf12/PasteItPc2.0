@@ -1,3 +1,5 @@
+// Listen mode: the bed under this scene, chapter playback, and export.
+// Ducking is how far the bed drops while someone is talking.
 import { useEffect, useId, useState } from "react";
 import { send, sendFile } from "./api.js";
 import { useSession } from "./session.jsx";

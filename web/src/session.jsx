@@ -1,3 +1,6 @@
+// Shared studio state for both shells. The page does not poll.
+// /api/events tells it when to refetch the open scene, the tree,
+// the player command, a preview, a take, or an export.
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { getJSON, send } from "./api.js";
 
@@ -85,6 +88,8 @@ export function SessionProvider({ children }) {
   }, [refresh]);
 
   useEffect(() => {
+    // Store and speech events are not applied here. They trigger a
+    // refetch so the tab shows whatever the server committed.
     const source = new EventSource("/api/events");
     source.onmessage = (message) => {
       let payload = {};
@@ -339,7 +344,10 @@ export function SessionProvider({ children }) {
     speakSelection,
     stopPreview,
     station,
-    openStation: setStation,
+    openStation: (char) => {
+      setStation(char || "Narrator");
+      setMode("voices");
+    },
     closeStation: () => {
       setStation(null);
       setTakeNote(null);

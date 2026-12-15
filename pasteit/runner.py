@@ -14,8 +14,16 @@ from pathlib import Path
 from pasteit.errors import PasteItError
 from pasteit.speech import SpeechError, get_json, post_speech
 from pasteit.speech_engines import CHATTERBOX_PORT, KOKORO_PORT, VOX_PORT
-from pasteit.tts_lane import MIN_FREE_VRAM_BYTES, MIN_RAM_TO_LOAD, lane_path, mem_available_bytes
+from pasteit.tts_lane import (
+    MIN_FREE_VRAM_BYTES,
+    MIN_RAM_TO_LOAD,
+    lane_path,
+    mem_available_bytes,
+    speak_deadline,
+)
 
+# Unload the resident model after ten quiet minutes so the desktop
+# gets the GPU back. A queued or in-flight speak resets the timer.
 IDLE_SECONDS = 10 * 60
 _REPO = Path(__file__).resolve().parents[1]
 _SIBLING = _REPO.parent / "PasteItpc"
@@ -29,6 +37,11 @@ LABELS = {
 
 @dataclass(frozen=True)
 class EngineSpec:
+    """How to start one speech server. Each engine has its own venv and port.
+
+    Kokoro borrows the OptimalX voice environment. Vox and Chatterbox
+    keep their own, because their CUDA builds do not share a venv.
+    """
     engine: str
     label: str
     port: int
@@ -56,13 +69,11 @@ def engine_specs() -> dict[str, EngineSpec]:
         _REPO / ".venv-voxcpm" / "bin" / "python",
         Path.home() / ".venvs" / "voxcpm" / "bin" / "python",
         _SIBLING / ".venv-voxcpm" / "bin" / "python",
-        Path(sys.executable),
     ])
     chatterbox_py = _find_python([
         _REPO / ".venv-chatterbox" / "bin" / "python",
         Path.home() / ".venvs" / "chatterbox" / "bin" / "python",
         _SIBLING / ".venv-chatterbox" / "bin" / "python",
-        Path(sys.executable),
     ])
     return {
         "kokoro": EngineSpec(
@@ -238,6 +249,11 @@ class Runner:
         speed: float = 1.0,
         extra: dict | None = None,
     ) -> bytes:
+        """Speak one chunk on the named engine.
+
+        Acquiring a ticket serializes jobs. Switching engines stops the
+        resident process first, because the GPU seat holds one model.
+        """
         spec = self._spec(engine)
         ticket = self._acquire()
         try:
@@ -257,7 +273,16 @@ class Runner:
             if extra:
                 payload.update(extra)
             try:
-                audio = self._post(f"http://127.0.0.1:{spec.port}/v1/audio/speech", payload)
+                # The socket stays quiet until the WAV is finished, so this
+                # has to match the deadline inside the speech process.
+                # Otherwise the studio gives up while the model is still
+                # encoding a new voice.
+                reference = str((extra or {}).get("reference_wav_path") or "")
+                audio = self._post(
+                    f"http://127.0.0.1:{spec.port}/v1/audio/speech",
+                    payload,
+                    timeout=speak_deadline(reference),
+                )
             except SpeechError as exc:
                 status = exc.status if 400 <= exc.status < 600 else 502
                 raise PasteItError(str(exc), status=status) from exc
@@ -334,6 +359,11 @@ class Runner:
             self._notify_locked()
 
     def _ensure(self, spec: EngineSpec) -> None:
+        """Start spec if it is not already the live process.
+
+        The lock file in tts_lane is held by the child, not by us. A
+        leftover holder is stopped before the new process is spawned.
+        """
         with self._lock:
             if self._engine == spec.engine and self._proc is not None and self._proc.poll() is None:
                 return
@@ -380,7 +410,7 @@ class Runner:
                         log_file.close()
                 except Exception:
                     pass
-            self._wait_until_ready(spec)
+            self._wait_until_ready(spec, started)
             with self._lock:
                 self._proc = started
                 self._engine = spec.engine
@@ -419,14 +449,35 @@ class Runner:
             time.sleep(0.05)
         self._refuse_if_tight()
 
-    def _wait_until_ready(self, spec: EngineSpec) -> None:
+    def _wait_until_ready(self, spec: EngineSpec, proc: subprocess.Popen | None = None) -> None:
         timeout = float(getattr(spec, "ready_timeout", 30.0) or 30.0)
         deadline = self._clock() + timeout
         url = f"http://127.0.0.1:{spec.port}/health"
         while self._clock() < deadline:
+            if proc is not None and proc.poll() is not None:
+                tail = _tail_log(engine_log_path(spec.engine))
+                hint = f" log={engine_log_path(spec.engine)}"
+                msg = f"{spec.label} process exited unexpectedly (code {proc.poll()}).{hint}"
+                if tail:
+                    msg = f"{msg}\n{tail}"
+                raise PasteItError(msg)
+            try:
+                probe = get_json(url, timeout=1)
+                if probe.get("status") == "ready":
+                    return
+                if probe.get("status") == "error":
+                    tail = _tail_log(engine_log_path(spec.engine))
+                    hint = f" log={engine_log_path(spec.engine)}"
+                    err = probe.get("error") or "engine failed to load"
+                    msg = f"{spec.label} failed to load: {err}.{hint}"
+                    if tail:
+                        msg = f"{msg}\n{tail}"
+                    raise PasteItError(msg)
+            except Exception:
+                pass
             if self._health(url):
                 return
-            time.sleep(0.01)
+            time.sleep(0.05)
         tail = _tail_log(engine_log_path(spec.engine))
         hint = f" log={engine_log_path(spec.engine)}"
         if tail:

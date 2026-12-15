@@ -1,4 +1,9 @@
-"""ffmpeg on a take. Pitch, pace, and space never call the GPU."""
+"""ffmpeg on a take. Pitch, pace, and space never call the GPU.
+
+A take must stay between 5 and 15 seconds. Pitch uses rubberband so
+the formant can stay put. Pace is atempo. Space is one frozen preset,
+not a slider. The chain always ends loudnorm, a limiter, and 48 kHz mono.
+"""
 
 from __future__ import annotations
 

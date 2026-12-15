@@ -6,13 +6,18 @@
 
 A writer should be able to draft, hear a line, and change a voice without the screen becoming a mixer. The phone should open the same studio over Tailscale and be good at listening and light edits.
 
-## The three modes
+## Modes
 
-One shell—built as **one React codebase with two dedicated layout shells** (a multi-column desktop studio and a touch-first mobile layout). Both share the same API, WebSocket sync, project/roster state, and audio player. The player dock stays on screen in all three modes.
+One shell—built as **one React codebase with two dedicated layout shells** (a multi-column desktop studio and a touch-first mobile layout). Both share the same API, WebSocket sync, project/roster state, and audio player. The player dock stays on screen in all modes.
 
 **Write.** Project tree on the left. Script in the center. Cast opens on the right when you want it. This is the screen you sit in. The assistant is not a panel here. A desktop agent operates the studio through the MCP server in [07-writing-copilot.md](07-writing-copilot.md).
 
-**Cast.** Character cards are the page. A card is a name, a color, and a voice: a catalog voice, or a voice you saved. Building a voice happens in the cloning station, which you open from the card and then leave. That station is where you run a take, change pitch, pace, and space, and save the clone. The pronunciation table for the project opens from Cast too. See [05-cloning-station.md](05-cloning-station.md) and [04-voice-manipulator.md](04-voice-manipulator.md).
+**Cast.** The character roster for the project. Each character card shows name, color, and voice assignment. This is where you choose voices from the catalog or pick saved voices from your Voice Library and assign them to your characters. The pronunciation table for the project opens from Cast. See [02-multi-speaker.md](02-multi-speaker.md).
+
+**Voice Studio & Cloning Station.** Dedicated studio screen with three panels:
+- **Audition / Playground:** Audition catalog voices (Kokoro, Vox, Chatterbox) on any custom sentence with interactive playback.
+- **Cloning Station:** Capture a take (microphone, audio file, or catalog preset), trim waveforms with WaveSurfer, adjust pitch, pace, space, and acoustic effects, and run clone tests.
+- **Voice Library:** Central home for all saved and cloned character voices across projects, with audition playback and direct assignment to project characters.
 
 **Listen.** The same script, with the line being spoken marked, chapter marks on the scrub bar, the optional ambient bed, and export. See [06-media-player.md](06-media-player.md), [09-follow-along.md](09-follow-along.md), [10-ambient-foley.md](10-ambient-foley.md), and [12-audiobook-export.md](12-audiobook-export.md).
 
@@ -35,7 +40,7 @@ A selection shows a Speak / Loop pill. That pill is the ear-check on both deskto
 
 The FastAPI process on this PC serves the studio and the API on one port (8000 today). Bind it so only this machine and the Tailscale interface can connect. A single-user studio on your tailnet does not need accounts. Do not forward that port to the public internet.
 
-You start PasteIt with a command, or with the PasteIt icon. That starts the server and opens the studio in its own browser window, with the PasteIt icon, separate from the browser you use for the internet. Closing that window does not stop the server or unload a model. The model runner does that on its own timer. Quitting the command stops the server and the speech processes.
+You start PasteIt with a command, or with the PasteIt icon. That starts the server and opens the studio in its own browser window, with the PasteIt icon, separate from the browser you use for the internet. Closing that window stops the server and the speech processes. Quitting the command does the same. While the window is open, an idle model still unloads on its own timer.
 
 There is no Tk window and no tray app. At the desk you get the multi-column desktop shell. On a phone over Tailscale, open the address PasteIt prints and add the page to the home screen. The phone uses the same PasteIt icon and opens the studio on its own, in the mobile shell.
 

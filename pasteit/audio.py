@@ -1,4 +1,11 @@
-"""Turn speech-server audio into one MP3."""
+"""Turn speech-server audio into one file.
+
+Kokoro and Chatterbox emit 24 kHz. VoxCPM2 emits 48 kHz. join_scene_wav
+resamples every turn to 48 kHz mono before the pauses are inserted, so
+a mixed scene does not change speed when the engines change.
+Same-speaker pauses default to 160 ms. The joined scene is WAV.
+A one-document stitch can still be encoded as MP3.
+"""
 
 from __future__ import annotations
 

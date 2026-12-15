@@ -1,10 +1,14 @@
+// Chrome shared by the desktop and phone shells: mode tabs, the model
+// pill, and the player dock. The dock drives an <audio> element and
+// reports position back so a companion tool sees the same playhead.
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Volume2, VolumeX } from "lucide-react";
 import { useSession } from "./session.jsx";
 
 export const MODES = [
   { id: "write", label: "Write", hint: "The script will go here." },
-  { id: "cast", label: "Cast", hint: "The cast is the roster." },
+  { id: "cast", label: "Cast", hint: "The cast is the roster: assign voices to characters." },
+  { id: "voices", label: "Voice Studio", hint: "Voice studio: audition, shape, and clone voices in the library." },
   { id: "listen", label: "Listen", hint: "The line being spoken will be marked here." },
 ];
 
@@ -309,6 +313,8 @@ export function Dock() {
   }, [script?.title, script?.project_title, assembly?.kind, chapters, stepScene]);
 
   function onTime() {
+    // Position is reported about once a second. The playhead used for
+    // follow-along updates on every tick when this is a single scene.
     const audio = audioRef.current;
     if (!audio) return;
     if (!assembly) setPlayhead(audio.currentTime || 0);

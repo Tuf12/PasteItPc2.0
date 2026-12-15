@@ -1,17 +1,26 @@
-"""Studio HTTP API. This process does not import torch."""
+"""Studio HTTP API. This process does not import torch.
+
+Routes are thin. They check a body, call the same functions the MCP
+tools call, and return JSON. Speech, export, and take jobs run on
+background threads and report through the event hub.
+
+The built React app is served from pasteit/static when that folder
+exists. Until a build is there, the root page says how to make one.
+"""
 
 from __future__ import annotations
 
+import asyncio
 import mimetypes
 import os
 import signal
 
 mimetypes.add_type("application/manifest+json", ".webmanifest")
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -104,6 +113,29 @@ def _take_body(take: dict) -> dict:
     return take
 
 
+def _phone_document_redirect(request: Request) -> RedirectResponse | None:
+    """Send a phone page load from the http address to the https one."""
+    origin = getattr(request.app.state, "phone_https", None)
+    phone_host = getattr(request.app.state, "phone_host", None)
+    if not origin or not phone_host or request.method != "GET":
+        return None
+    if request.headers.get("sec-fetch-mode") != "navigate":
+        return None
+    if request.headers.get("sec-fetch-dest") not in (None, "document"):
+        return None
+    host = request.headers.get("host", "").split(":")[0].lower()
+    secure_host = origin.split("://", 1)[-1].split("/")[0].split(":")[0].lower()
+    # Already on https: never redirect (old code redirected secure_host -> itself = loop).
+    if host == secure_host:
+        return None
+    if host != str(phone_host).lower():
+        return None
+    target = origin.rstrip("/") + request.url.path
+    if request.url.query:
+        target += "?" + request.url.query
+    return RedirectResponse(target, status_code=302)
+
+
 def stop_speech_processes(pids: set[int]) -> None:
     """Stop speech processes this studio started. Phase 0 starts none."""
     for pid in list(pids):
@@ -116,6 +148,8 @@ def stop_speech_processes(pids: set[int]) -> None:
     pids.clear()
 
 
+# Request bodies. Field names match the MCP tool arguments so the
+# browser and a desktop agent hit the same checks.
 class ProjectBody(BaseModel):
     title: str
     author: str = ""
@@ -319,6 +353,14 @@ class TakeSaveBody(BaseModel):
     name: str = ""
 
 
+class AuditionBody(BaseModel):
+    engine: str
+    voice_id: str = ""
+    text: str = ""
+    speed: float = 1.0
+    play: bool = True
+
+
 class BedBody(BaseModel):
     duck_db: float | None = None
     duck_release_ms: int | None = None
@@ -338,7 +380,28 @@ class PlaybackBody(BaseModel):
     chapter_id: str | None = None
 
 
+async def _close_events_on_exit(app: FastAPI) -> None:
+    """Drop studio event streams as soon as the process is asked to stop.
+
+    Those streams stay open for the life of a tab. Uvicorn will not finish
+    shutting down while they are open, and a second Ctrl+C still waits on them.
+    """
+    server = getattr(app.state, "server", None)
+    if server is None:
+        return
+    while not server.should_exit:
+        await asyncio.sleep(0.1)
+    while True:
+        app.state.hub.close()
+        await asyncio.sleep(0.1)
+
+
 def create_app(data_dir: Path) -> FastAPI:
+    """Wire the store, the GPU seat, the caches, and every route.
+
+    line_cache is the scene render. preview_cache is highlight-to-speak.
+    They stay separate so a preview cannot be mistaken for a finished line.
+    """
     root = ensure_data_dir(data_dir)
     store = Store(root / "studio.sqlite")
     hub = Hub()
@@ -346,17 +409,33 @@ def create_app(data_dir: Path) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        watcher = asyncio.create_task(_close_events_on_exit(app))
         session = getattr(app.state, "mcp_session", None)
-        if session is not None:
-            async with session.run():
+        try:
+            if session is not None:
+                async with session.run():
+                    yield
+            else:
                 yield
-        else:
-            yield
-        app.state.runner.shutdown()
-        stop_speech_processes(app.state.speech_pids)
-        app.state.store.close()
+        finally:
+            watcher.cancel()
+            with suppress(asyncio.CancelledError):
+                await watcher
+            app.state.hub.close()
+            app.state.runner.shutdown()
+            stop_speech_processes(app.state.speech_pids)
+            app.state.store.close()
 
     app = FastAPI(title="PasteIt Studio", version=__version__, lifespan=lifespan)
+
+    @app.middleware("http")
+    async def redirect_phone_to_https(request: Request, call_next):
+        # Android only opens the microphone on the https phone page.
+        # API calls stay on the address that started them.
+        redirect = _phone_document_redirect(request)
+        if redirect is not None:
+            return redirect
+        return await call_next(request)
     runner = Runner(on_change=hub.publish)
     line_cache = AudioCache(root / "cache" / "lines")
     preview_cache = AudioCache(root / "cache" / "previews")
@@ -379,6 +458,7 @@ def create_app(data_dir: Path) -> FastAPI:
     def pasteit_error(_request, exc: PasteItError) -> JSONResponse:
         return JSONResponse({"detail": str(exc), **exc.extra}, status_code=exc.status)
 
+    # The window launcher treats a 200 here as "a studio is already up".
     @app.get("/api/health")
     def health() -> dict:
         return {"ok": True, "version": __version__}
@@ -395,6 +475,7 @@ def create_app(data_dir: Path) -> FastAPI:
     def speak_chunk(chunk) -> bytes:
         return runner.speak(chunk.engine, chunk.spoken, voice=chunk.voice, extra=chunk.request() or None)
 
+    # Open scene, model pill, and whether a render is painting a line.
     @app.get("/api/studio")
     def studio() -> dict:
         body = get_studio_state(store)
@@ -412,10 +493,15 @@ def create_app(data_dir: Path) -> FastAPI:
             except PasteItError:
                 scene = None
             path = Path((scene or {}).get("rendered_audio_path") or "")
-            if path.is_file():
-                body["audio_url"] = f"/api/scenes/{scene_id}/audio"
+        if path.is_file():
+            body["audio_url"] = f"/api/scenes/{scene_id}/audio"
+        origin = getattr(app.state, "phone_https", None)
+        if origin:
+            body["phone_https"] = origin
         return body
 
+    # The browser owns the <audio> element. These routes only share
+    # play, pause, seek, and the last reported position.
     @app.get("/api/player")
     def player_state() -> dict:
         return get_player_state(app.state.player)
@@ -438,6 +524,7 @@ def create_app(data_dir: Path) -> FastAPI:
         hub.publish(command)
         return command
 
+    # Which engine is resident, how many jobs are waiting, and cancel.
     @app.get("/api/speech/status")
     def speech_status_route() -> dict:
         return speech_status(runner)
@@ -455,6 +542,7 @@ def create_app(data_dir: Path) -> FastAPI:
         audio = runner.speak(body.engine, body.text, voice=body.voice, speed=body.speed)
         return Response(content=audio, media_type="audio/wav")
 
+    # Project tree: projects, chapters, scenes, focus, and import.
     @app.get("/api/projects")
     def projects() -> dict:
         return {"projects": list_projects(store)}
@@ -541,6 +629,7 @@ def create_app(data_dir: Path) -> FastAPI:
     def post_library(body: LibraryBody) -> dict:
         return import_library(store, body.path)
 
+    # Manuscript, painted speaker colors, rendered audio, and neighbors.
     @app.get("/api/scenes/{scene_id}/script")
     def scene_script(scene_id: str) -> dict:
         return read_scene(store, scene_id, cache=line_cache)
@@ -553,6 +642,7 @@ def create_app(data_dir: Path) -> FastAPI:
             raise PasteItError("This scene has not been rendered", 404)
         return FileResponse(path, media_type="audio/wav")
 
+    # Render speaks only cache misses, then joins one 48 kHz WAV.
     @app.post("/api/scenes/{scene_id}/render")
     def post_render(scene_id: str) -> dict:
         previews.cancel()
@@ -571,6 +661,7 @@ def create_app(data_dir: Path) -> FastAPI:
             publish=publish_render,
         )
 
+    # Highlight-to-speak. Writes cache/previews, never the scene file.
     @app.post("/api/scenes/{scene_id}/speak")
     def post_speak(scene_id: str, body: SpeakBody) -> dict:
         previews.cancel()
@@ -599,6 +690,7 @@ def create_app(data_dir: Path) -> FastAPI:
             raise PasteItError("Unknown audio", 404)
         return FileResponse(safe_cache_file(cache, key), media_type="audio/wav")
 
+    # Character cards, voice assignment, and the project lexicon.
     @app.get("/api/projects/{project_id}/roster")
     def project_roster(project_id: str) -> dict:
         return list_roster(store, project_id)
@@ -656,6 +748,44 @@ def create_app(data_dir: Path) -> FastAPI:
         extra = {"reference_wav_path": reference} if reference else None
         return runner.speak(engine, text, voice, extra=extra)
 
+    @app.post("/api/speech/audition")
+    def post_audition(body: AuditionBody) -> dict:
+        import hashlib
+        from pasteit.fx import probe_duration
+
+        engine = (body.engine or "").strip()
+        voice = (body.voice_id or "").strip()
+        phrase = (body.text or "").strip() or "Hello, this is a plain test of the voice."
+        key = hashlib.sha256(f"audition:{engine}:{voice}:{body.speed}:{phrase}".encode()).hexdigest()[:32]
+        if not preview_cache.has(key):
+            audio = runner.speak(engine, phrase, voice=voice or None, speed=float(body.speed or 1.0))
+            if not audio:
+                raise PasteItError("The speech engine returned no audio")
+            preview_cache.put_bytes(key, audio)
+        url = f"/api/audio/previews/{key}"
+        path = preview_cache.path_for(key)
+        duration = probe_duration(path) if path.is_file() else 0.0
+        if body.play:
+            hub.publish({"type": "clip", "url": url, "loop": False})
+        return {
+            "url": url,
+            "engine": engine,
+            "voice_id": voice,
+            "text": phrase,
+            "duration": duration,
+            "played": bool(body.play),
+        }
+
+    @app.get("/api/clones")
+    def get_clones() -> dict:
+        return {"clones": takes.list_clones()}
+
+    @app.delete("/api/clones/{project_id}/{filename}")
+    def delete_clone_file(project_id: str, filename: str) -> dict:
+        return takes.delete_clone(filename.removesuffix(".wav"), project_id=project_id)
+
+    # Cloning station. Pitch, pace, and space are ffmpeg. Save is
+    # the only call that writes a character's reference clip.
     @app.get("/api/clones/{project_id}/{filename}")
     def get_clone_file(project_id: str, filename: str) -> FileResponse:
         path = (root / "voices" / "clones" / project_id / filename).resolve()
@@ -678,6 +808,20 @@ def create_app(data_dir: Path) -> FastAPI:
         finally:
             raw.unlink(missing_ok=True)
 
+    @app.post("/api/takes/file")
+    async def post_take_file_free(request: Request) -> dict:
+        data = await request.body()
+        if len(data) > 25_000_000:
+            raise PasteItError("That take is too large")
+        inbox = root / "takes" / "inbox"
+        inbox.mkdir(parents=True, exist_ok=True)
+        raw = inbox / f"{os.urandom(8).hex()}.bin"
+        raw.write_bytes(data)
+        try:
+            return _take_body(create_take_from_file(store, "library", "custom", str(raw), takes))
+        finally:
+            raw.unlink(missing_ok=True)
+
     @app.post("/api/projects/{project_id}/characters/{name}/takes/catalog")
     def post_take_catalog(project_id: str, name: str, body: TakeCatalogBody) -> dict:
         previews.cancel()
@@ -686,6 +830,22 @@ def create_app(data_dir: Path) -> FastAPI:
             store,
             project_id,
             name,
+            body.engine,
+            body.voice_id,
+            takes,
+            speak_plain,
+            text=body.text,
+            publish=hub.publish,
+        )
+
+    @app.post("/api/takes/catalog")
+    def post_take_catalog_free(body: TakeCatalogBody) -> dict:
+        previews.cancel()
+        runner.cancel()
+        return create_take_from_catalog(
+            store,
+            body.project_id or "library",
+            body.character or "custom",
             body.engine,
             body.voice_id,
             takes,
@@ -754,6 +914,8 @@ def create_app(data_dir: Path) -> FastAPI:
 
     exports = app.state.exports
 
+    # Ambient bed under a scene, and MP3 / chaptered M4B export.
+    # Export reads renders that are already on disk. It does not speak.
     @app.get("/api/scenes/{scene_id}/bed")
     def scene_bed(scene_id: str) -> dict:
         return get_ambient_bed(store, scene_id)
@@ -853,6 +1015,8 @@ def create_app(data_dir: Path) -> FastAPI:
             headers={"Cache-Control": "no-store"},
         )
 
+    # Draft writes carry a revision token. A mismatch is a 409 so two
+    # editors (the page and a desktop agent) do not silently clobber.
     @app.post("/api/scenes/{scene_id}/write")
     def post_write(scene_id: str, body: DraftBody) -> dict:
         return write_scene(store, scene_id, body.draft, revision=body.revision, force=body.force)
@@ -883,6 +1047,8 @@ def create_app(data_dir: Path) -> FastAPI:
     def post_parse(body: ParseBody) -> dict:
         return parse_draft(store, body.text, project_id=body.project_id, cache=line_cache)
 
+    # One SSE stream per open tab. Store, speech, render, and player
+    # events arrive here. The tab refetches; it does not poll.
     @app.get("/api/events")
     async def events():
         return StreamingResponse(

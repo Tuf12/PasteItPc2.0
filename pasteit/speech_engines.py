@@ -1,4 +1,9 @@
-"""Built-in local speech backends and their port configurations."""
+"""Built-in local speech backends and their port configurations.
+
+Ports are fixed so the runner can tell which process owns which engine
+without asking it. "custom" is a user-supplied OpenAI-compatible URL
+and does not get a port here.
+"""
 
 from __future__ import annotations
 

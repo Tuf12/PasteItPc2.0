@@ -1,3 +1,5 @@
+// Studio entry. The service worker exists so a phone home-screen
+// shortcut gets the PasteIt icon. It does not cache pages (see sw.js).
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";

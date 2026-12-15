@@ -1,4 +1,9 @@
-"""Turn markdown and plain text into speakable chunks."""
+"""Turn markdown and plain text into speakable chunks.
+
+Headings lose their hashes so they are read as titles. A colon in a
+heading is swapped for a comma so "Chapter 1: Title" is not parsed as
+a speaker cue. Fenced code is dropped. Link labels stay and URLs go.
+"""
 
 from __future__ import annotations
 

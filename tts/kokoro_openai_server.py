@@ -50,6 +50,8 @@ class EngineState:
         os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
         os.environ.setdefault("OMP_NUM_THREADS", "4")
         try:
+            # The lane lock is held for the life of this process. A second
+            # model waits in the runner until this process exits.
             claim_tts("kokoro")
             assert_host_ram(MIN_RAM_TO_LOAD)
             from kokoro import KPipeline  # noqa: F401
@@ -84,6 +86,11 @@ class EngineState:
             return pipe
 
     def speak(self, text: str, voice: str, speed: float) -> bytes:
+        """One Kokoro request. A pipeline is cached per language code.
+
+        The 180 second watcher calls exit_if_stuck, which ends the
+        process, because a stuck CUDA call cannot be cancelled.
+        """
         if self.status == "loading":
             raise Busy("Kokoro is still loading")
         if self.status != "ready":

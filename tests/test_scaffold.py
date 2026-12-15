@@ -1,11 +1,12 @@
 """Scaffold checks that do not start the server or a speech process."""
 
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
 
 from pasteit.data import DEFAULT_DATA_DIR, ensure_data_dir
-from pasteit.net import ipv4_from_text, listen_hosts, usable_bind_address
+from pasteit.net import dns_name_from_status, ipv4_from_text, listen_hosts, serve_proxies_port, usable_bind_address
 
 
 class DataDirTest(unittest.TestCase):
@@ -38,3 +39,49 @@ class BindTest(unittest.TestCase):
         sample = "3: tailscale0    inet 100.88.12.4/32 scope global tailscale0"
         self.assertEqual(ipv4_from_text(sample), "100.88.12.4")
         self.assertIsNone(ipv4_from_text("127.0.0.1"))
+
+
+class PhoneHttpsTest(unittest.TestCase):
+    def test_dns_name_drops_the_trailing_dot(self):
+        payload = {"Self": {"DNSName": "optimalx.tail9c9176.ts.net."}}
+        self.assertEqual(dns_name_from_status(payload), "optimalx.tail9c9176.ts.net")
+        self.assertIsNone(dns_name_from_status({}))
+
+    def test_serve_status_matches_only_our_port(self):
+        other = {
+            "TCP": {"8443": {"HTTPS": True}},
+            "Web": {
+                "optimalx.tail9c9176.ts.net:8443": {
+                    "Handlers": {"/": {"Proxy": "http://127.0.0.1:8420"}}
+                }
+            },
+        }
+        self.assertFalse(serve_proxies_port(other, 8000))
+        self.assertTrue(serve_proxies_port(other, 8420, https_port=8443))
+        studio = {
+            "TCP": {"443": {"HTTPS": True}},
+            "Web": {
+                "optimalx.tail9c9176.ts.net": {
+                    "Handlers": {"/": {"Proxy": "http://127.0.0.1:8000"}}
+                }
+            },
+        }
+        self.assertTrue(serve_proxies_port(studio, 8000))
+        self.assertFalse(serve_proxies_port(studio, 8420))
+
+
+class EventStreamTest(unittest.TestCase):
+    def test_close_ends_a_waiting_stream(self):
+        from pasteit.events import Hub
+
+        async def scenario():
+            hub = Hub()
+            stream = hub.stream()
+            pending = asyncio.create_task(anext(stream))
+            await asyncio.sleep(0.05)
+            hub.close()
+            with self.assertRaises(StopAsyncIteration):
+                await pending
+            await stream.aclose()
+
+        asyncio.run(scenario())

@@ -15,6 +15,7 @@ from pasteit.errors import PasteItError
 from pasteit.fx import probe_duration
 from pasteit.store import Store
 
+# Peak limiter at about -1.5 dBFS, matching the take filter in fx.py.
 _LIMIT = 10 ** (-1.5 / 20)
 
 

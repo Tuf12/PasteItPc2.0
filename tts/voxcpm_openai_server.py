@@ -27,7 +27,6 @@ from pasteit.tts_lane import (  # noqa: E402
     GPU_BREATHER_SECONDS,
     MIN_RAM_TO_LOAD,
     MIN_RAM_TO_SPEAK,
-    SPEAK_DEADLINE_SECONDS,
     Overloaded,
     SpeechTurn,
     assert_host_ram,
@@ -37,6 +36,7 @@ from pasteit.tts_lane import (  # noqa: E402
     exit_if_stuck,
     install_cuda_guard,
     release_cuda,
+    speak_deadline,
 )
 
 log = logging.getLogger("voxcpm")
@@ -58,6 +58,8 @@ class VoiceState:
         os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
         os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True,max_split_size_mb:128")
         try:
+            # Same seat as Kokoro and Chatterbox. This process waits if
+            # another speech server still holds the lock file.
             claim_tts("voxcpm2")
             assert_host_ram(MIN_RAM_TO_LOAD)
             import torch
@@ -90,6 +92,11 @@ class VoiceState:
             log.exception("VoxCPM2 failed to load")
 
     def speak(self, text: str, instructions: str, speed: float, seed: int, reference: str) -> bytes:
+        """One VoxCPM2 request. Instructions are prepended as a control phrase.
+
+        Speed is applied after synthesis with atempo. The GPU cache is
+        dropped after every call so the desktop can use the card.
+        """
         if self.status == "loading":
             raise Busy("VoxCPM2 is still loading")
         if self.status != "ready" or self.model is None:
@@ -112,7 +119,8 @@ class VoiceState:
                 return apply_speed(write_wav_bytes(samples, self.sample_rate), speed)
 
             try:
-                return call_with_deadline(SPEAK_DEADLINE_SECONDS, work, exit_if_stuck)
+                limit = speak_deadline(reference)
+                return call_with_deadline(limit, work, lambda: exit_if_stuck(limit))
             finally:
                 release_cuda()
                 time.sleep(GPU_BREATHER_SECONDS)

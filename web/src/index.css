@@ -1,3 +1,5 @@
+/* Studio palette. ink is body text, accent is the brass highlight,
+   studio-950 is the page and studio-900 is a panel. */
 @import "tailwindcss";
 
 @theme {

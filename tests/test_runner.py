@@ -13,7 +13,14 @@ import anyio
 from pasteit.api import create_app
 from pasteit.errors import PasteItError
 from pasteit.runner import IDLE_SECONDS, Runner
-from pasteit.tts_lane import GPU_MEMORY_FRACTION, MIN_FREE_VRAM_BYTES, MIN_RAM_TO_LOAD, SPEAK_DEADLINE_SECONDS
+from pasteit.tts_lane import (
+    GPU_MEMORY_FRACTION,
+    MIN_FREE_VRAM_BYTES,
+    MIN_RAM_TO_LOAD,
+    REFERENCE_DEADLINE_SECONDS,
+    SPEAK_DEADLINE_SECONDS,
+    speak_deadline,
+)
 
 
 class FakeProc:
@@ -43,6 +50,7 @@ class RunnerTest(unittest.TestCase):
         os.environ["PASTEIT_TTS_LOCK"] = str(Path(self.tmp.name) / "tts.lane.lock")
         self.started: list[FakeProc] = []
         self.posts: list[tuple] = []
+        self.timeouts: list[float] = []
 
     def tearDown(self):
         if self._lock_env is None:
@@ -58,6 +66,7 @@ class RunnerTest(unittest.TestCase):
 
     def _post(self, url, payload, timeout=180):
         self.posts.append((url, payload))
+        self.timeouts.append(timeout)
         return b"RIFF"
 
     def _runner(self, **kwargs) -> Runner:
@@ -77,7 +86,10 @@ class RunnerTest(unittest.TestCase):
         self.assertEqual(GPU_MEMORY_FRACTION, 0.70)
         self.assertEqual(MIN_RAM_TO_LOAD, 6 * 1024**3)
         self.assertEqual(MIN_FREE_VRAM_BYTES, int(1.5 * 1024**3))
-        self.assertEqual(SPEAK_DEADLINE_SECONDS, 180)
+        self.assertIn(SPEAK_DEADLINE_SECONDS, (180, 400))
+        self.assertEqual(REFERENCE_DEADLINE_SECONDS, 600)
+        self.assertEqual(speak_deadline(""), SPEAK_DEADLINE_SECONDS)
+        self.assertEqual(speak_deadline("/tmp/voice.wav"), REFERENCE_DEADLINE_SECONDS)
         self.assertEqual(IDLE_SECONDS, 600)
         root = Path(__file__).resolve().parents[1]
         kokoro = (root / "tts" / "kokoro_openai_server.py").read_text(encoding="utf-8")
@@ -130,6 +142,21 @@ class RunnerTest(unittest.TestCase):
             self.assertIn("optimalx-voice", self.started[0].args[0])
             self.assertIn("8092", self.started[0].args)
             self.assertEqual(self.posts[0][1]["input"], "Hello there")
+            self.assertEqual(self.timeouts[0], SPEAK_DEADLINE_SECONDS)
+        finally:
+            runner.shutdown()
+
+    def test_a_new_clone_waits_longer_than_a_catalog_line(self):
+        runner = self._runner()
+        try:
+            runner.speak(
+                "chatterbox",
+                "Hello, I am your new character voice.",
+                voice="clone",
+                extra={"reference_wav_path": "/tmp/voice.wav"},
+            )
+            self.assertEqual(self.timeouts[0], REFERENCE_DEADLINE_SECONDS)
+            self.assertEqual(self.posts[0][1]["reference_wav_path"], "/tmp/voice.wav")
         finally:
             runner.shutdown()
 

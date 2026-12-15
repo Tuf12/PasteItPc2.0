@@ -1,4 +1,11 @@
-"""Speak a highlight into cache/previews. The scene file and cache/lines stay put."""
+"""Speak a highlight into cache/previews. The scene file and cache/lines stay put.
+
+A selection is planned with the same roster and lexicon as a render.
+Chunks already in the line cache are reused. New audio is written only
+to the preview cache. PreviewGate bumps a generation when a render or
+a newer Speak starts, and a job that notices a newer token stops
+before it plays.
+"""
 
 from __future__ import annotations
 
@@ -49,6 +56,11 @@ def speak_selection(
     gate: PreviewGate | None = None,
     token: int | None = None,
 ) -> dict:
+    """Speak the highlight. Reuse line-cache hits. Write misses only to previews.
+
+    token is the PreviewGate generation captured when the job started.
+    A newer Speak or render bumps that generation and this job stops.
+    """
     scene = store.get_scene(scene_id)
     before = scene.get("rendered_audio_path") or ""
     draft = _selection_draft(scene["draft"], text, line)

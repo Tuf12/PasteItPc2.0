@@ -1,3 +1,4 @@
+// Chapters and scenes for the open project. onPick closes the phone drawer.
 import { useSession } from "./session.jsx";
 
 export default function ProjectTree({ onPick }) {

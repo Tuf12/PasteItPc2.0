@@ -21,7 +21,12 @@ GPU_MEMORY_FRACTION = 0.70
 MIN_FREE_VRAM_BYTES = int(1.5 * 1024**3)
 MIN_RAM_TO_LOAD = int(6 * 1024**3)
 MIN_RAM_TO_SPEAK = int(3 * 1024**3)
-SPEAK_DEADLINE_SECONDS = 180
+# A catalog line finishes in seconds. Past three minutes the call is
+# stuck, and a CUDA kernel cannot be cancelled, so the process exits
+# and the GPU seat comes back. Encoding a new reference clip is a real
+# job that runs past that, so a clone gets a longer backstop.
+SPEAK_DEADLINE_SECONDS = 400
+REFERENCE_DEADLINE_SECONDS = 10 * 60
 GPU_BREATHER_SECONDS = 0.4
 
 _lane_file = None
@@ -160,6 +165,11 @@ def release_cuda() -> None:
 
 
 def call_with_deadline(seconds: float, fn, on_timeout) -> object:
+    """Run fn and call on_timeout if it is still going after seconds.
+
+    The watcher cannot interrupt CUDA. on_timeout is exit_if_stuck,
+    which leaves the process so the GPU seat is released.
+    """
     done = threading.Event()
 
     def watch() -> None:
@@ -173,10 +183,20 @@ def call_with_deadline(seconds: float, fn, on_timeout) -> object:
         done.set()
 
 
-def exit_if_stuck() -> None:
+def speak_deadline(reference: str) -> float:
+    """How long this speech call may run before the process is killed.
+
+    A catalog voice has no reference clip. A clone does, and the first
+    pass has to encode that clip before it can speak.
+    """
+    return REFERENCE_DEADLINE_SECONDS if reference else SPEAK_DEADLINE_SECONDS
+
+
+def exit_if_stuck(seconds: float | None = None) -> None:
+    limit = SPEAK_DEADLINE_SECONDS if seconds is None else seconds
     log.error(
         "Speech ran longer than %s seconds. Exiting so it cannot keep the machine.",
-        SPEAK_DEADLINE_SECONDS,
+        limit,
     )
     os._exit(75)
 
