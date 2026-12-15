@@ -92,6 +92,21 @@ class EngineState:
             else:
                 reason = "PASTEIT_DEVICE=cpu" if force_cpu else "no CUDA"
                 log.info("Chatterbox loading on CPU (%s)", reason)
+                import perth as _perth
+
+                if getattr(_perth, "PerthImplicitWatermarker", None) is None:
+                    # perth install missing its torch net
+                    # (setuptools/pkg_resources drift). Watermarking is
+                    # optional tagging, so stub it and keep clones alive.
+                    class _NoWatermark:
+                        def __init__(self, *a, **k):
+                            pass
+
+                        def apply_watermark(self, wav, *a, **k):
+                            return wav
+
+                    _perth.PerthImplicitWatermarker = _NoWatermark  # type: ignore
+                    log.warning("perth watermarker missing; using no-op stub")
                 from chatterbox.tts_turbo import ChatterboxTurboTTS
 
                 model = ChatterboxTurboTTS.from_pretrained(device="cpu")
