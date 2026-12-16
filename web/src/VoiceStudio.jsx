@@ -1006,6 +1006,79 @@ export default function VoiceStudio({ initialCharacter = "", initialTab = "playg
                     </select>
                     <span className="text-[11px] text-faint">Ffmpeg spatial acoustic modeling.</span>
                   </div>
+
+                  {/* Bass Slider */}
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-faint">Bass (Weight)</span>
+                      <span className="font-mono text-ink">
+                        {(take.bass ?? 0) > 0 ? `+${take.bass}` : take.bass ?? 0} dB
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-10"
+                      max="10"
+                      step="0.5"
+                      value={take.bass ?? 0}
+                      aria-label="Bass"
+                      onChange={(e) => {
+                        const bass = Number(e.target.value);
+                        setTake({ ...take, bass, can_save: false });
+                        scheduleShape("bass", { bass });
+                      }}
+                      className="w-full accent-accent"
+                    />
+                    <span className="text-[11px] text-faint">Chest / boom. Pure EQ, can't ping.</span>
+                  </div>
+
+                  {/* Treble Slider */}
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-faint">Treble (Crisp)</span>
+                      <span className="font-mono text-ink">
+                        {(take.treble ?? 0) > 0 ? `+${take.treble}` : take.treble ?? 0} dB
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-10"
+                      max="10"
+                      step="0.5"
+                      value={take.treble ?? 0}
+                      aria-label="Treble"
+                      onChange={(e) => {
+                        const treble = Number(e.target.value);
+                        setTake({ ...take, treble, can_save: false });
+                        scheduleShape("treble", { treble });
+                      }}
+                      className="w-full accent-accent"
+                    />
+                    <span className="text-[11px] text-faint">Brightness / hiss. Pure EQ, can't ping.</span>
+                  </div>
+
+                  {/* Quiver Slider */}
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex justify-between text-xs">
+                      <span className="text-faint">Quiver (Wobble)</span>
+                      <span className="font-mono text-ink">{(take.quiver ?? 0).toFixed(2)}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={take.quiver ?? 0}
+                      aria-label="Quiver"
+                      onChange={(e) => {
+                        const quiver = Number(e.target.value);
+                        setTake({ ...take, quiver, can_save: false });
+                        scheduleShape("quiver", { quiver });
+                      }}
+                      className="w-full accent-accent"
+                    />
+                    <span className="text-[11px] text-faint">0 steady, 1.0 shaky wizard vibrato.</span>
+                  </div>
                 </div>
               </div>
 
